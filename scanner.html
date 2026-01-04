@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ScoutPass | Minimal Scanner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: #F2EDE4; /* Beige background from dashboard image */
+            color: #1A1A1A;
+        }
+
+        /* Premium Dashboard Card Style */
+        .dashboard-card {
+            background: #FFFFFF;
+            border-radius: 48px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.02);
+            border: 1px solid rgba(255,255,255,0.6);
+        }
+
+        /* Clear Scanner Frame - No center box */
+        .scanner-frame {
+            border-radius: 36px;
+            overflow: hidden;
+            position: relative;
+            background: #000;
+            border: 6px solid #fff;
+        }
+
+        /* Minimal corners only (Scout style) */
+        .scan-corner {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border: 3px solid #FFD24D; /* Yellow highlight from image */
+            z-index: 10;
+            opacity: 0.8;
+        }
+        .t-l { top: 25px; left: 25px; border-right: 0; border-bottom: 0; border-radius: 8px 0 0 0; }
+        .t-r { top: 25px; right: 25px; border-left: 0; border-bottom: 0; border-radius: 0 8px 0 0; }
+        .b-l { bottom: 25px; left: 25px; border-right: 0; border-top: 0; border-radius: 0 0 0 8px; }
+        .b-r { bottom: 25px; right: 25px; border-left: 0; border-top: 0; border-radius: 0 0 8px 0; }
+
+        input, select {
+            background-color: #F9F8F6 !important;
+            border: 1px solid #EAE8E4 !important;
+            border-radius: 20px !important;
+            height: 60px;
+            padding-left: 20px !important;
+            font-weight: 600;
+        }
+
+        .btn-action {
+            background-color: #1A1A1A;
+            color: #FFFFFF;
+            border-radius: 24px;
+            height: 68px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-action:active { transform: scale(0.95); opacity: 0.9; }
+
+        /* Removing the library's default shaded box styling */
+        #reader__scan_region { background: transparent !important; }
+        #reader__dashboard { display: none !important; }
+        video { object-fit: cover !important; width: 100% !important; height: 100% !important; border-radius: 30px; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-md flex flex-col gap-6">
+        
+        <div class="flex flex-col items-center gap-1">
+            <h1 class="text-[#2563EB] text-sm font-extrabold uppercase tracking-[0.3em]">ScoutPass</h1>
+            <p class="text-2xl font-black italic tracking-tighter uppercase">Scanner v2</p>
+        </div>
+
+        <div class="dashboard-card p-6 flex flex-col gap-6">
+            
+            <div class="scanner-frame aspect-square shadow-xl relative">
+                <div id="reader" class="w-full h-full"></div>
+                
+                <div class="scan-corner t-l"></div>
+                <div class="scan-corner t-r"></div>
+                <div class="scan-corner b-l"></div>
+                <div class="scan-corner b-r"></div>
+            </div>
+
+            <div class="flex flex-col gap-4">
+                <div class="flex gap-3">
+                    <button id="flash-btn" onclick="toggleFlash()" class="w-16 h-[60px] bg-[#1A1A1A] text-white rounded-2xl flex items-center justify-center transition-all">
+                        <i class="fa-solid fa-bolt-lightning text-xl"></i>
+                    </button>
+                    <select id="camera-select" onchange="changeCamera(this.value)" class="flex-1 text-sm">
+                        <option>Detecting Camera...</option>
+                    </select>
+                </div>
+
+                <select id="event-select" class="w-full text-sm">
+                    <option value="">Choose Active Event</option>
+                </select>
+
+                <input type="text" id="manual-id" placeholder="Or type ID here" class="w-full text-sm">
+
+                <button onclick="handleManualSubmit()" class="btn-action flex items-center justify-center gap-3 w-full shadow-lg">
+                    <i class="fa-solid fa-expand text-[#FFD24D]"></i>
+                    SCAN / SUBMIT
+                </button>
+            </div>
+
+            <div class="flex justify-center border-t border-gray-100 pt-4">
+                <button onclick="logout()" class="text-gray-400 font-bold text-xs hover:text-red-500 transition">SIGNOUT SESSION</button>
+            </div>
+        </div>
+
+        <div class="text-center">
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">System Developed by</p>
+            <p class="text-[11px] font-black uppercase text-gray-700">A.A.M. Basnayake • 81/20</p>
+        </div>
+    </div>
+
+    <div id="student-popup" class="fixed inset-0 bg-black/30 backdrop-blur-md z-50 flex items-end justify-center hidden">
+        <div class="bg-white w-full max-w-lg rounded-t-[50px] p-10 text-center shadow-2xl transform translate-y-0 transition-transform">
+            <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-8"></div>
+            <p id="pop-id" class="text-blue-600 font-black text-xs tracking-[0.2em] mb-3"></p>
+            <h2 id="pop-name" class="text-3xl font-black mb-10 uppercase leading-tight tracking-tight"></h2>
+            
+            <div id="pop-btns" class="grid grid-cols-2 gap-4"></div>
+            
+            <button onclick="closePopup()" class="mt-8 text-gray-400 font-bold uppercase text-[10px] tracking-widest">Dismiss</button>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 px-8 py-4 rounded-3xl bg-black text-white font-bold text-xs shadow-2xl hidden z-[60] uppercase tracking-widest"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, set, push, update, increment, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        // Your Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyCZ1hGt6NCvfSApO7vPAzUt3JqeYjDdMEA",
+            authDomain: "camplink-91f50.firebaseapp.com",
+            databaseURL: "https://camplink-91f50-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "camplink-91f50",
+            storageBucket: "camplink-91f50.firebasestorage.app",
+            messagingSenderId: "31378396626",
+            appId: "1:31378396626:web:d06a5d5acf0ba30a24640b"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        let html5QrCode = null;
+        let isFlashOn = false;
+        let selectedEventId = "";
+        let studentCache = {};
+        let activeEvents = {};
+
+        onAuthStateChanged(auth, (user) => {
+            if (!user) window.location.href = 'index.html';
+            loadData();
+            initScanner();
+        });
+
+        async function loadData() {
+            onValue(ref(db, 'students'), snap => studentCache = snap.val() || {});
+            onValue(ref(db, 'events'), snap => {
+                activeEvents = snap.val() || {};
+                const sel = document.getElementById('event-select');
+                sel.innerHTML = '<option value="">Choose Active Event</option>';
+                for(let id in activeEvents) {
+                    if(activeEvents[id].visible) sel.innerHTML += `<option value="${id}">${activeEvents[id].name}</option>`;
+                }
+            });
+        }
+
+        async function initScanner() {
+            const cameras = await Html5Qrcode.getCameras();
+            const camSel = document.getElementById('camera-select');
+            camSel.innerHTML = '';
+            cameras.forEach(c => camSel.innerHTML += `<option value="${c.id}">${c.label}</option>`);
+            
+            html5QrCode = new Html5Qrcode("reader");
+            // IMPORTANT: Removed qrbox property to remove the shaded center square
+            startCam(cameras[0].id);
+        }
+
+        function startCam(id) {
+            // Setting qrbox to null/undefined or omitting it clears the guideline square
+            html5QrCode.start(id, { fps: 20 }, onScanSuccess);
+        }
+
+        window.changeCamera = (id) => {
+            html5QrCode.stop().then(() => startCam(id));
+        };
+
+        window.toggleFlash = async () => {
+            isFlashOn = !isFlashOn;
+            try {
+                await html5QrCode.applyVideoConstraints({ advanced: [{ torch: isFlashOn }] });
+                document.getElementById('flash-btn').classList.toggle('bg-[#FFD24D]', isFlashOn);
+                document.getElementById('flash-btn').classList.toggle('text-black', isFlashOn);
+            } catch(e) { showToast("Flash not supported"); }
+        };
+
+        function onScanSuccess(decodedText) {
+            if(!document.getElementById('event-select').value) return showToast("Select Event First!");
+            processStudent(decodedText);
+        }
+
+        window.handleManualSubmit = () => {
+            const id = document.getElementById('manual-id').value;
+            if(!id) return showToast("Enter ID or Scan");
+            processStudent(id);
+        };
+
+        function processStudent(id) {
+            const student = studentCache[id];
+            if(!student) return showToast("Invalid Scout ID!");
+
+            selectedEventId = document.getElementById('event-select').value;
+            const event = activeEvents[selectedEventId];
+            
+            document.getElementById('pop-name').innerText = student.n;
+            document.getElementById('pop-id').innerText = "SCOUT ID: " + student.rn;
+            
+            const btnCont = document.getElementById('pop-btns');
+            btnCont.innerHTML = '';
+            event.btns.split(',').forEach(b => {
+                const label = b.trim();
+                btnCont.innerHTML += `<button onclick="submitAction('${student.rn}', '${label}')" class="btn-action bg-black text-white uppercase text-[10px] tracking-[0.2em]">${label}</button>`;
+            });
+
+            document.getElementById('student-popup').classList.remove('hidden');
+            if(navigator.vibrate) navigator.vibrate(80);
+        }
+
+        window.submitAction = async (rn, action) => {
+            const event = activeEvents[selectedEventId];
+            const logId = push(ref(db, 'logs')).key;
+            const data = { rn, eid: selectedEventId, en: event.name, a: action, t: Date.now(), u: auth.currentUser.email };
+            
+            const updates = {};
+            updates[`logs/${logId}`] = data;
+            updates[`stats/${selectedEventId}/total`] = increment(1);
+            if(action.toLowerCase() === 'in') updates[`stats/${selectedEventId}/in`] = increment(1);
+            if(action.toLowerCase() === 'out') updates[`stats/${selectedEventId}/out`] = increment(1);
+
+            await update(ref(db), updates);
+            closePopup();
+            showToast(`${action} RECORDED`);
+            document.getElementById('manual-id').value = '';
+        };
+
+        window.closePopup = () => document.getElementById('student-popup').classList.add('hidden');
+        window.logout = () => signOut(auth);
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 2500);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampLink | Pro Admin Control</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #F8F6F2; color: #1a1a1a; font-size: 13px; }
+        
+        /* Compact Sidebar */
+        .sidebar-item { 
+            transition: all 0.2s ease; 
+            cursor: pointer; 
+            border-radius: 12px; 
+            color: #666; 
+            display: flex; 
+            align-items: center; 
+            padding: 10px 16px;
+            gap: 12px;
+            font-weight: 600;
+            font-size: 12px;
+            margin-bottom: 2px;
+        }
+        .sidebar-item:hover { background: rgba(0,0,0,0.03); color: #000; }
+        .active-tab { 
+            background: #2563EB !important; 
+            color: #fff !important; 
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2); 
+        }
+        
+        .glass-card { background: #fff; border-radius: 24px; border: 1px solid rgba(0,0,0,0.03); box-shadow: 0 4px 20px rgba(0,0,0,0.01); }
+        .admin-only { display: none; } /* Shown only if user is admin */
+        
+        /* Toggle Switch Small */
+        .switch { position: relative; display: inline-block; width: 32px; height: 18px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #e5e7eb; transition: .4s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 2px; bottom: 2px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #10B981; }
+        input:checked + .slider:before { transform: translateX(14px); }
+
+        input, select, textarea { font-size: 12px !important; border-radius: 12px !important; }
+        .btn-small { font-size: 11px !important; padding: 10px 16px !important; border-radius: 12px !important; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden">
+
+    <nav class="w-64 flex flex-col py-8 px-5 bg-white border-r border-gray-100 h-full z-50">
+        <div class="mb-10 px-2 flex items-center gap-3">
+            <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-100">
+                <i class="fa-solid fa-tent text-xl"></i>
+            </div>
+            <div>
+                <span class="font-black text-lg tracking-tighter uppercase block leading-none">CampLink</span>
+                <span class="text-[8px] text-blue-500 font-bold tracking-widest uppercase">Admin Panel</span>
+            </div>
+        </div>
+        
+        <div class="flex flex-col flex-1 gap-1">
+            <div onclick="showTab('home')" id="btn-home" class="sidebar-item active-tab"><i class="fa-solid fa-house"></i> Dashboard</div>
+            <div onclick="showTab('events')" id="btn-events" class="sidebar-item"><i class="fa-solid fa-calendar-check"></i> Manage Events</div>
+            <div onclick="showTab('reg')" id="btn-reg" class="sidebar-item"><i class="fa-solid fa-user-plus"></i> Bulk Register</div>
+            <div onclick="showTab('directory')" id="btn-directory" class="sidebar-item"><i class="fa-solid fa-address-book"></i> Directory</div>
+            <div onclick="showTab('reports')" id="btn-reports" class="sidebar-item"><i class="fa-solid fa-file-waveform"></i> Reports</div>
+            
+            <div class="admin-only mt-6 pt-6 border-t border-gray-50 flex flex-col gap-1">
+                <p class="text-[9px] font-black text-gray-300 uppercase tracking-widest mb-2 px-4 italic">Administration</p>
+                <div onclick="showTab('staff')" id="btn-staff" class="sidebar-item"><i class="fa-solid fa-users-gear"></i> Staff Access</div>
+                <div onclick="showTab('settings')" id="btn-settings" class="sidebar-item"><i class="fa-solid fa-sliders"></i> Master Reset</div>
+            </div>
+        </div>
+
+        <button onclick="logout()" class="sidebar-item text-red-500 hover:bg-red-50 mt-auto"><i class="fa-solid fa-power-off"></i> Logout</button>
+    </nav>
+
+    <main class="flex-1 overflow-y-auto px-10 py-10">
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 id="tab-title" class="text-2xl font-extrabold tracking-tight text-gray-900">Dashboard</h1>
+                <p class="text-gray-400 font-medium text-[11px] mt-0.5 uppercase tracking-widest">A.A.M. Basnayake | 81/20</p>
+            </div>
+            <div class="flex items-center gap-3 bg-white p-1.5 pr-5 rounded-2xl border border-gray-100 shadow-sm">
+                <img id="user-avatar" src="https://ui-avatars.com/api/?name=Admin&background=2563EB&color=fff" class="w-9 h-9 rounded-xl">
+                <div class="flex flex-col leading-none">
+                    <span id="user-name-tag" class="text-[11px] font-black uppercase tracking-tighter">Connecting...</span>
+                    <span class="text-[8px] font-bold text-green-500 uppercase tracking-widest mt-1 italic">Server Online</span>
+                </div>
+            </div>
+        </header>
+
+        <section id="tab-home" class="tab-content space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-black text-white p-8 rounded-[32px] shadow-xl relative overflow-hidden">
+                    <p class="text-gray-400 text-[9px] font-bold uppercase tracking-widest mb-1 italic">Grand Total Scans</p>
+                    <h3 id="stat-total-scans" class="text-5xl font-black italic">0</h3>
+                    <i class="fa-solid fa-qrcode absolute -right-4 -bottom-4 text-7xl opacity-10"></i>
+                </div>
+                <div class="glass-card p-8">
+                    <p class="text-gray-400 text-[9px] font-bold uppercase tracking-widest mb-1">Online Staff</p>
+                    <h3 id="stat-active-staff" class="text-4xl font-black">0</h3>
+                </div>
+                <div class="bg-amber-400 p-8 rounded-[32px] shadow-lg">
+                    <p class="text-amber-900/50 text-[9px] font-bold uppercase tracking-widest mb-1 italic">Live Events</p>
+                    <h3 id="stat-active-events" class="text-4xl font-black text-amber-900">0</h3>
+                </div>
+            </div>
+            <div id="event-stats-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+        </section>
+
+        <section id="tab-events" class="tab-content hidden space-y-6">
+            <div class="glass-card p-6 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div>
+                    <label class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1 mb-1 block">Event Name</label>
+                    <input type="text" id="ev-name" placeholder="e.g. Lunch Hall" class="w-full p-3 ring-1 ring-gray-100 outline-none focus:ring-black">
+                </div>
+                <div>
+                    <label class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1 mb-1 block">Type</label>
+                    <select id="ev-type" class="w-full p-3 ring-1 ring-gray-100 outline-none"><option value="entrance">Entrance</option><option value="activity">Activity</option></select>
+                </div>
+                <div>
+                    <label class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1 mb-1 block">Buttons (Comma separated)</label>
+                    <input type="text" id="ev-btns" placeholder="In, Out" class="w-full p-3 ring-1 ring-gray-100 outline-none">
+                </div>
+                <button onclick="saveEvent()" class="btn-small bg-black text-white py-3 shadow-lg">Create Event</button>
+            </div>
+            <div class="glass-card overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-50 text-[9px] font-black text-gray-400 uppercase tracking-widest border-b">
+                        <tr><th class="p-5">Event Name</th><th class="p-5 text-center">Visibility</th><th class="p-5 text-right">Delete</th></tr>
+                    </thead>
+                    <tbody id="event-list-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tab-reg" class="tab-content hidden space-y-6 max-w-2xl mx-auto">
+            <div class="glass-card p-10 text-center">
+                <h3 class="text-xl font-black mb-4 uppercase italic">Bulk Student Registration</h3>
+                <textarea id="csv-paste" placeholder="Number, Name (e.g. 1001, Kamal Perera)" class="w-full h-32 p-4 rounded-2xl bg-gray-50 ring-1 ring-gray-100 mb-6 font-mono text-xs focus:ring-black outline-none transition-all"></textarea>
+                
+                <div id="reg-progress-container" class="hidden mb-6">
+                    <div class="flex justify-between text-[9px] font-black mb-1.5 uppercase tracking-widest"><span id="progress-text">Processing...</span><span id="progress-percent">0%</span></div>
+                    <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden"><div id="reg-progress-bar" class="progress-bar-fill w-0 h-full bg-blue-600"></div></div>
+                </div>
+
+                <button id="reg-btn" onclick="processPaste()" class="w-full btn-small bg-black text-white py-4 shadow-xl">Process & Generate IDs</button>
+            </div>
+        </section>
+
+        <section id="tab-directory" class="tab-content hidden space-y-6 max-w-2xl mx-auto">
+            <div class="glass-card p-4 flex gap-3 ring-1 ring-gray-50 shadow-xl">
+                <input type="text" id="dir-search" placeholder="Enter Full Reg Number..." class="flex-1 p-3 outline-none text-base font-bold italic uppercase tracking-tighter">
+                <button onclick="searchInDir()" class="bg-blue-600 text-white px-8 rounded-xl font-bold"><i class="fa-solid fa-magnifying-glass"></i></button>
+            </div>
+            <div id="directory-result" class="hidden glass-card p-8 border-l-8 border-blue-600"></div>
+        </section>
+
+        <section id="tab-reports" class="tab-content hidden py-10">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-xl mx-auto">
+                <button onclick="downloadReport('pdf')" class="glass-card p-10 hover:bg-black hover:text-white transition group flex flex-col items-center">
+                    <i class="fa-solid fa-file-pdf text-4xl mb-3 text-red-500 group-hover:text-white"></i>
+                    <span class="font-black text-[10px] uppercase italic">Download PDF Logs</span>
+                </button>
+                <button onclick="downloadReport('excel')" class="glass-card p-10 hover:bg-black hover:text-white transition group flex flex-col items-center">
+                    <i class="fa-solid fa-file-excel text-4xl mb-3 text-green-500 group-hover:text-white"></i>
+                    <span class="font-black text-[10px] uppercase italic">Export Excel</span>
+                </button>
+            </div>
+        </section>
+
+        <section id="tab-staff" class="tab-content hidden space-y-6">
+            <div class="glass-card p-6 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div><label class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1 mb-1 block">Staff Email</label><input type="email" id="st-email" placeholder="staff@camp.com" class="w-full p-3 ring-1 ring-gray-100 outline-none"></div>
+                <div><label class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1 mb-1 block">Password</label><input type="password" id="st-pass" placeholder="••••••••" class="w-full p-3 ring-1 ring-gray-100 outline-none"></div>
+                <div><label class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1 mb-1 block">Role</label><select id="st-role" class="w-full p-3 ring-1 ring-gray-100 outline-none"><option value="scanner">Scanner</option><option value="moderator">Moderator</option><option value="admin">Admin</option></select></div>
+                <button onclick="addStaff()" class="btn-small bg-black text-white py-3">Create User</button>
+            </div>
+            <div class="glass-card overflow-hidden">
+                <table class="w-full text-left"><tbody id="staff-list-body"></tbody></table>
+            </div>
+        </section>
+
+        <section id="tab-settings" class="tab-content hidden text-center max-w-lg mx-auto py-10">
+            <div class="glass-card p-12 border-2 border-red-50">
+                <h3 class="text-3xl font-black text-red-600 italic mb-2 uppercase tracking-tighter">Master Reset</h3>
+                <p class="text-[10px] text-gray-400 mb-8 uppercase font-bold tracking-widest">Delete all students and logs</p>
+                <button onclick="resetSystem()" class="bg-red-600 text-white px-10 py-4 rounded-xl font-black shadow-xl shadow-red-100 hover:scale-105 active:scale-95 transition-all">PERFORM FULL WIPE</button>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="qr-buffer" style="display:none;"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, push, onValue, update, remove, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        // CONFIG
+        const firebaseConfig = {
+            apiKey: "AIzaSyCZ1hGt6NCvfSApO7vPAzUt3JqeYjDdMEA",
+            authDomain: "camplink-91f50.firebaseapp.com",
+            databaseURL: "https://camplink-91f50-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "camplink-91f50",
+            storageBucket: "camplink-91f50.firebasestorage.app",
+            messagingSenderId: "31378396626",
+            appId: "1:31378396626:web:d06a5d5acf0ba30a24640b"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        let userRole = 'moderator';
+        let studentData = {};
+        let eventsMeta = {};
+
+        // --- AUTH & ROLE ---
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) window.location.href = 'index.html';
+            const snapshot = await get(ref(db, `users/${user.uid}`));
+            if (snapshot.exists()) {
+                const data = snapshot.val();
+                userRole = data.role;
+                document.getElementById('user-role-display').innerText = `CampLink Control | ${userRole.toUpperCase()}`;
+                document.getElementById('user-name-tag').innerText = data.email.split('@')[0].toUpperCase();
+                
+                if(userRole === 'admin') {
+                    document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'block');
+                }
+            }
+        });
+
+        window.logout = () => signOut(auth);
+
+        // --- DASHBOARD CARDS ---
+        onValue(ref(db, 'events'), evSnap => {
+            eventsMeta = evSnap.val() || {};
+            onValue(ref(db, 'stats'), statSnap => {
+                const stats = statSnap.val() || {};
+                const grid = document.getElementById('event-stats-grid');
+                grid.innerHTML = '';
+                let total = 0, count = 0;
+
+                for (let id in stats) {
+                    const s = stats[id];
+                    if (eventsMeta[id] && eventsMeta[id].visible) {
+                        total += (s.total || 0); count++;
+                        let cardBody = (s.type === 'activity') ? 
+                            `<div class="text-center py-2"><p class="text-[9px] font-black text-gray-300 uppercase mb-0.5 italic">Completed</p><p class="text-4xl font-black tracking-tighter">${s.total || 0}</p></div>` :
+                            `<div class="grid grid-cols-3 gap-1 py-3 border-t mt-3 border-gray-50">
+                                <div class="text-center"><p class="text-[7px] font-black text-green-500 uppercase tracking-widest">In</p><p class="text-xl font-black">${s.in || 0}</p></div>
+                                <div class="text-center border-x"><p class="text-[7px] font-black text-red-400 uppercase tracking-widest">Out</p><p class="text-xl font-black">${s.out || 0}</p></div>
+                                <div class="text-center"><p class="text-[7px] font-black text-blue-500 uppercase tracking-widest italic">Net</p><p class="text-xl font-black">${(s.in || 0) - (s.out || 0)}</p></div>
+                            </div>`;
+
+                        grid.innerHTML += `<div class="glass-card p-5 border-l-8 border-black shadow-sm"><div class="flex justify-between items-center mb-1"><h4 class="text-[11px] font-black italic uppercase truncate">${s.name}</h4><span class="bg-gray-100 text-[7px] font-black px-1.5 py-0.5 rounded uppercase">${s.type}</span></div>${cardBody}</div>`;
+                    }
+                }
+                document.getElementById('stat-total-scans').innerText = total;
+                document.getElementById('stat-active-events').innerText = count;
+            });
+        });
+
+        // --- BULK REGISTER & PROGRESS ---
+        window.processPaste = async () => {
+            const text = document.getElementById('csv-paste').value;
+            if(!text) return;
+            const rows = text.split('\n').filter(r => r.trim() !== '');
+            document.getElementById('reg-progress-container').classList.remove('hidden');
+            document.getElementById('reg-btn').disabled = true;
+
+            const updates = {};
+            const students = rows.map(r => {
+                const [rn, n] = r.split(',').map(s => s.trim());
+                updates[`students/${rn}`] = { rn, n };
+                return { Number: rn, Name: n };
+            });
+
+            await update(ref(db), updates);
+            await generatePDFProgress(students);
+        };
+
+        async function generatePDFProgress(students) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const w = 52.5, h = 74.25;
+            for(let i=0; i<students.length; i++) {
+                if(i > 0 && i % 16 === 0) doc.addPage();
+                const col = i % 4, row = Math.floor((i % 16) / 4);
+                const x = col * w, y = row * h;
+                doc.setDrawColor(240); doc.rect(x+2, y+2, w-4, h-4);
+                doc.setFontSize(6); doc.text(students[i].Name.substring(0,25), x+w/2, y+10, {align:'center'});
+                doc.setFontSize(8); doc.text(String(students[i].Number), x+w/2, y+16, {align:'center'});
+                const qb = document.getElementById('qr-buffer'); qb.innerHTML = '';
+                new QRCode(qb, { text: String(students[i].Number), width: 100, height: 100 });
+                await new Promise(r => setTimeout(r, 100));
+                doc.addImage(qb.querySelector('img').src, 'PNG', x+w/2-15, y+25, 30, 30);
+                
+                let p = Math.floor(((i+1) / students.length) * 100);
+                document.getElementById('reg-progress-bar').style.width = p + '%';
+                document.getElementById('progress-percent').innerText = p + '%';
+                document.getElementById('progress-text').innerText = `ID ${i+1}/${students.length}`;
+            }
+            doc.save("CampLink_IDs.pdf");
+            setTimeout(() => location.reload(), 1500);
+        }
+
+        // --- PRIVATE SEARCH ---
+        onValue(ref(db, 'students'), snap => studentData = snap.val() || {});
+        window.searchInDir = () => {
+            const q = document.getElementById('dir-search').value.trim();
+            const res = document.getElementById('directory-result');
+            if(!q || !studentData[q]) { alert("Not Found!"); res.classList.add('hidden'); return; }
+            const s = studentData[q];
+            res.innerHTML = `<div class="flex justify-between items-center"><div><p class="text-[9px] font-black text-blue-500 uppercase tracking-widest mb-1 italic">Student Found</p><h4 class="text-3xl font-black uppercase italic tracking-tighter">${s.n}</h4><p class="text-gray-400 font-bold mt-1 text-[10px]">Scout ID: ${s.rn}</p></div><div class="flex gap-2"><button onclick="downloadSingleID('${s.rn}', '${s.n}')" class="btn-small bg-black text-white">Download ID</button><button onclick="deleteStu('${s.rn}')" class="btn-small bg-red-500 text-white">Delete</button></div></div>`;
+            res.classList.remove('hidden');
+        };
+
+        window.downloadSingleID = async (rn, n) => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'mm', [52.5, 74.25]);
+            doc.setDrawColor(230); doc.rect(2, 2, 48.5, 70.25);
+            doc.setFontSize(8); doc.text(n.substring(0,25), 26.25, 12, {align:'center'});
+            doc.setFontSize(10); doc.text(rn, 26.25, 18, {align:'center'});
+            const qb = document.getElementById('qr-buffer'); qb.innerHTML = '';
+            new QRCode(qb, { text: rn, width: 100, height: 100 });
+            await new Promise(r => setTimeout(r, 200));
+            doc.addImage(qb.querySelector('img').src, 'PNG', 11.25, 25, 30, 30);
+            doc.save(`ID_${rn}.pdf`);
+        };
+
+        // --- SYSTEM CORE ---
+        window.saveEvent = () => {
+            const name = document.getElementById('ev-name').value;
+            const type = document.getElementById('ev-type').value;
+            const btns = document.getElementById('ev-btns').value;
+            if(!name || !btns) return;
+            const key = push(ref(db, 'events')).key;
+            update(ref(db), { [`events/${key}`]: { id: key, name, type, btns, visible: true }, [`stats/${key}`]: { name, type, total: 0, in: 0, out: 0 } });
+            location.reload();
+        };
+
+        onValue(ref(db, 'events'), snap => {
+            const data = snap.val() || {};
+            const body = document.getElementById('event-list-body');
+            body.innerHTML = '';
+            for(let id in data) {
+                body.innerHTML += `<tr class="border-b"><td class="p-5 font-black text-[11px] italic uppercase tracking-tight">${data[id].name}</td><td class="p-5 text-center"><label class="switch"><input type="checkbox" ${data[id].visible ? 'checked' : ''} onchange="toggleVis('${id}', this.checked)"><span class="slider"></span></label></td><td class="p-5 text-right"><button onclick="deleteEvent('${id}')" class="text-red-300 hover:text-red-500 text-sm"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+            }
+        });
+        window.toggleVis = (id, val) => update(ref(db, `events/${id}`), { visible: val });
+        window.deleteEvent = (id) => { if(confirm("Permanently delete?")) { remove(ref(db, `events/${id}`)); remove(ref(db, `stats/${id}`)); }};
+
+        window.downloadReport = async (format) => {
+            const snap = await get(ref(db, 'logs'));
+            const logs = Object.values(snap.val() || {});
+            if(format === 'pdf') {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.autoTable({ head: [['Time', 'Reg No', 'Event', 'Action']], body: logs.map(l => [new Date(l.t).toLocaleString(), l.rn, l.en, l.a]) });
+                doc.save("CampLink_Report.pdf");
+            } else {
+                const ws = XLSX.utils.json_to_sheet(logs);
+                const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Logs");
+                XLSX.writeFile(wb, "CampLink_Data.xlsx");
+            }
+        };
+
+        window.addStaff = async () => {
+            const email = document.getElementById('st-email').value;
+            const pass = document.getElementById('st-pass').value;
+            const role = document.getElementById('st-role').value;
+            try {
+                const res = await createUserWithEmailAndPassword(auth, email, pass);
+                await set(ref(db, `users/${res.user.uid}`), { email, role, uid: res.user.uid });
+                alert("Staff Created!");
+            } catch(e) { alert(e.message); }
+        };
+
+        onValue(ref(db, 'users'), snap => {
+            const body = document.getElementById('staff-list-body');
+            body.innerHTML = ''; const data = snap.val() || {};
+            for(let id in data) body.innerHTML += `<tr class="border-b"><td class="p-5 font-black text-[11px] uppercase">${data[id].email}</td><td class="p-5 italic font-bold text-blue-600 uppercase text-[9px]">${data[id].role}</td><td class="p-5 text-right"><button onclick="deleteStaff('${id}')" class="text-red-300 hover:text-red-500"><i class="fa-solid fa-circle-minus"></i></button></td></tr>`;
+        });
+
+        window.deleteStaff = (id) => remove(ref(db, `users/${id}`));
+
+        window.resetSystem = () => {
+            if(prompt("PASSWORD:") === "2004110") {
+                remove(ref(db, 'students')); remove(ref(db, 'logs')); remove(ref(db, 'stats'));
+                location.reload();
+            }
+        };
+
+        window.showTab = (name) => {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.getElementById('tab-' + name).classList.remove('hidden');
+            document.querySelectorAll('.sidebar-item').forEach(b => b.classList.remove('active-tab'));
+            document.getElementById('btn-' + name).classList.add('active-tab');
+            document.getElementById('tab-title').innerText = name.charAt(0).toUpperCase() + name.slice(1).replace('reg', ' Registration');
+        };
+
+        window.deleteStu = (rn) => { if(confirm("Delete?")) { remove(ref(db, `students/${rn}`)); document.getElementById('directory-result').classList.add('hidden'); }};
+
+    </script>
+</body>
+</html>
